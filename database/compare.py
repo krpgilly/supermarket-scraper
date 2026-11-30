@@ -96,15 +96,15 @@ def match_products():
     best = {}
     for t, s, score in matches:
         key = s["product"]
-    if key not in best or score > best[key][2]:
-        best[key] = (t, s, score)
+        if key not in best or score > best[key][2]:
+            best[key] = (t, s, score)
     matches = list(best.values())
 
     return matches
 
 
 def write_matches(matches):
-    output = Path("compared.txt")
+    output = Path(__file__).parent / "compared.txt"
     with output.open("w", encoding="utf-8") as file:
         file.write(
             "Closest product candidates (fuzzy matches; not manually verified)\n"
