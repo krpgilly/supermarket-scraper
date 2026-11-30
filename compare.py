@@ -4,6 +4,27 @@ import sqlite3
 from rapidfuzz import process, fuzz
 import re
 
+VARIANT_WORDS = [
+    "skimmed",
+    "semi",
+    "whole",
+    "uht",
+    "longlife",
+    "filtered",
+    "extra",
+    "mature",
+    "mild",
+    "medium",
+    "large",
+    "finest",
+    "organic",
+    "grated",
+    "slices",
+    "salted",
+    "unsalted",
+    "greek",
+]
+
 
 def load_latest():
     conn = sqlite3.connect("products.db")
@@ -23,19 +44,10 @@ def load_latest():
 
 def clean(name):
     n = name.lower()
-    for w in ["sainsbury's", "stamford street co." "tesco", "british"]:
+    for w in ["sainsbury's", "stamford street co.", "tesco", "british"]:
         n = n.replace(w, "")
     n = re.sub(r"\d+(\.\d+)?\s*(g|kg|ml|l|litre|pack|pints?)\b", "", n)
     return " ".join(n.split())
-
-
-def df_split(df):
-    tesco = df[df["store"] == "Tesco"]
-    sainsburys = df[df["store"] == "Sainsburys"]
-
-    tesco_products = tesco["product"].tolist()
-    sainsburys_products = sainsburys["product"].tolist()
-    return tesco_products, sainsburys_products
 
 
 def pack_size(name):
@@ -46,9 +58,15 @@ def pack_size(name):
     return int(m.group(1) or m.group(2))
 
 
+def variants(name):
+    n = name.lower().replace("-", " ")
+    return {w for w in VARIANT_WORDS if w in n.split()}
+
+
 def match_products():
     df = load_latest()
     df["clean"] = df["product"].apply(clean)
+    df["variants"] = df["product"].apply(variants)
 
     tesco = df[df["store"] == "Tesco"]
     sains = df[df["store"] == "Sainsburys"]
@@ -60,6 +78,9 @@ def match_products():
         if t["unit_type"] == "each":
             size = pack_size(t["product"])
             pool = pool[pool["product"].apply(pack_size) == size]
+        pool = pool[
+            pool["product"].apply(lambda p: variants(p) == variants(t["product"]))
+        ]
         if pool.empty:
             continue
         match = process.extractOne(
@@ -71,6 +92,13 @@ def match_products():
         if match:
             s = pool.iloc[match[2]]
             matches.append((t, s, match[1]))
+
+    best = {}
+    for t, s, score in matches:
+        key = s["product"]
+    if key not in best or score > best[key][2]:
+        best[key] = (t, s, score)
+    matches = list(best.values())
 
     return matches
 
