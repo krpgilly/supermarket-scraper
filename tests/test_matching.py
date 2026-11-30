@@ -1,6 +1,6 @@
 import pandas as pd
 
-from compare import match_products
+from database.compare import match_products
 
 
 def test_12_pack_matches_12_pack(monkeypatch):

@@ -140,10 +140,10 @@ python -m database.db
 
 ### Compare the latest stored prices
 
-After both stores have been scraped, run:
+After both stores have been scraped, run the comparison through the main entry point:
 
 ```bash
-python compare.py
+python main.py compare
 ```
 
 The script reads the latest price observation for each store/product pair from `products.db` and writes a candidate comparison report to `compared.txt`. The report includes the fuzzy-match score, normalized unit values and types, and which store is cheaper by normalized unit value.
