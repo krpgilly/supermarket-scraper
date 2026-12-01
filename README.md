@@ -20,7 +20,7 @@ If a scraper times out waiting for product cards, it returns an empty list and t
 
 The current `main.py` workflow scrapes the selected category listing pages rather than visiting individual product pages. It reads the product cards from each page, collects the available price and unit-price fields, and passes the products to the database insert functions.
 
-Pagination is handled by `scrapers/paging.py`. The Sainsbury's URL builder adds `/opt/page:<number>` for pages after the first. The Tesco URL builder adds a `page` query parameter after `sortBy=relevance`. In the current code, Sainsbury's runs cap at four pages and Tesco runs cap at six pages, although either scraper will stop earlier if no new products are found. Paging stops early when a page returns no products or contains no product names that have not already been collected. Product names are used to avoid adding the same products from overlapping pages twice. After each page with new products, the scraper waits for a random 15 to 25 seconds before continuing. Tesco pagination also stops when a page contains fewer than 24 products.
+Pagination is handled by `scrapers/paging.py`. The Sainsbury's URL builder adds `/opt/page:<number>` for pages after the first. The Tesco URL builder adds a `page` query parameter after `sortBy=relevance`. In the current code, Sainsbury's runs cap at four pages and Tesco runs cap at six pages, although either scraper will stop earlier if no new products are found. Paging stops early when a page returns no products or contains no product names that have not already been collected. Product names are used to avoid adding the same products from overlapping pages twice. After each page with new products, the scraper waits for a random 15 to 25 seconds before continuing.
 
 Tesco has an additional Akamai-related workaround: instead of reusing the same browser session across pages, the scraper creates a fresh Chrome driver for each Tesco page and closes it after that page is scraped. This is the path used by `main.py` to reduce the access-denied blocking encountered when paging Tesco with a reused session. Sainsbury's continues to use a shared driver for its category URLs. When scraping multiple Tesco categories, `main.py` waits for a random 30 to 60 seconds between categories.
 
@@ -56,16 +56,17 @@ A new price row is added only when its stored price, unit-price, or deal data di
 
 ### Product Matching – Current Status
 
-The latest scraped Tesco and Sainsbury's records can now be compared with the
-`compare.py` script. It:
+The latest scraped Tesco and Sainsbury's records can now be compared through
+`python main.py compare`, which runs `database.compare`. It:
 
 - Loads the newest stored row for each store and product.
 - Cleans product names by removing common supermarket and British qualifiers and product quantities.
 - Uses RapidFuzz `token_sort_ratio` matching to find the closest Sainsbury's name for each Tesco name.
 - Only compares names within the same normalized unit type.
 - Filters `each`-priced products by detected pack size, such as 6 or 12 eggs, before fuzzy matching.
+- Requires matching variant qualifiers, such as `mature`, `mild`, `organic`, or `large`, to remain consistent.
 - Keeps matches with a similarity score of at least 70.
-- Writes ranked candidates and a Tesco/Sainsbury's "cheaper" result to `compared.txt`.
+- Writes ranked candidates and a Tesco/Sainsbury's "cheaper" result to `database/compared.txt`.
 
 The output is a list of candidate matches, not a manually verified product mapping. Scores and unit values should be checked before relying on a match. Matching is also limited to names with comparable `unit_type` values, and the script compares normalized unit values rather than `raw_price` or deal prices.
 
@@ -146,7 +147,7 @@ After both stores have been scraped, run the comparison through the main entry p
 python main.py compare
 ```
 
-The script reads the latest price observation for each store/product pair from `products.db` and writes a candidate comparison report to `compared.txt`. The report includes the fuzzy-match score, normalized unit values and types, and which store is cheaper by normalized unit value.
+The script reads the latest price observation for each store/product pair from `products.db` and writes a candidate comparison report to `database/compared.txt`. The report includes the fuzzy-match score, normalized unit values and types, and which store is cheaper by normalized unit value.
 
 ## Project Structure
 
@@ -155,6 +156,8 @@ database/
   db.py                       # SQLite schema and insert functions
   filters.py                  # Dairy-product name filtering
   normalize.py                # Unit-price parsing and normalization
+  compare.py                  # RapidFuzz matching and latest-price comparison
+  compared.txt                # Generated comparison candidates (created by database/compare.py)
 
 config.py                     # Configured Sainsbury's and Tesco category URL lists
 
@@ -170,8 +173,6 @@ root-level helper scripts:
   check_db.py                 # Quick database checks
   check_filter.py             # Quick filter validation
   check_filters.py            # Batch filter checks
-  compare.py                  # RapidFuzz product matching and latest-price comparison
-  compared.txt                # Generated comparison candidates (created by compare.py)
   script.py                   # Helper/experimentation script
   groups.txt                  # Supporting grouping data
 
@@ -244,8 +245,8 @@ This is still a future step, but it fits the same project scope: the scraper gat
 
 - The category URLs and selectors are fixed in the scraper modules.
 - A scrape depends on Chrome being available, the sites being reachable, and their page markup remaining compatible with the selectors.
-- Fuzzy product matches are candidates only; `compare.py` does not manually validate that names refer to the same product or account for every brand, size, and product-variant difference.
-- `compare.py` compares normalized unit values and ignores display price, deal price, and promotion text; it only compares Tesco and Sainsbury's rows whose unit types match.
+- Fuzzy product matches are candidates only; `database/compare.py` does not manually validate that names refer to the same product or account for every brand, size, and product-variant difference.
+- `database/compare.py` compares normalized unit values and ignores display price, deal price, and promotion text; it only compares Tesco and Sainsbury's rows whose unit types match.
 - Tesco promotional text is scraped but is not currently stored in the database.
 - Each run adds price history, but there is no query interface or scheduled scraper.
 
