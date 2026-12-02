@@ -57,7 +57,8 @@ A new price row is added only when its stored price, unit-price, or deal data di
 ### Product Matching – Current Status
 
 The latest scraped Tesco and Sainsbury's records can now be compared through
-`python main.py compare`, which runs `database.compare`. It:
+`python main.py compare`, which uses `database.compare` for matching and
+`database.exports` for report output. It:
 
 - Loads the newest stored row for each store and product.
 - Cleans product names by removing common supermarket and British qualifiers and product quantities.
@@ -66,7 +67,10 @@ The latest scraped Tesco and Sainsbury's records can now be compared through
 - Filters `each`-priced products by detected pack size, such as 6 or 12 eggs, before fuzzy matching.
 - Requires matching variant qualifiers, such as `mature`, `mild`, `organic`, or `large`, to remain consistent.
 - Keeps matches with a similarity score of at least 70.
-- Writes ranked candidates and a Tesco/Sainsbury's "cheaper" result to `database/compared.txt`.
+- Exports ranked candidates and a Tesco/Sainsbury's "cheaper" result to `database/compared.txt` using `database.exports`.
+
+You can also run `python database/compare.py` directly; it runs the matching
+and export steps together.
 
 The output is a list of candidate matches, not a manually verified product mapping. Scores and unit values should be checked before relying on a match. Matching is also limited to names with comparable `unit_type` values, and the script compares normalized unit values rather than `raw_price` or deal prices.
 
@@ -157,7 +161,8 @@ database/
   filters.py                  # Dairy-product name filtering
   normalize.py                # Unit-price parsing and normalization
   compare.py                  # RapidFuzz matching and latest-price comparison
-  compared.txt                # Generated comparison candidates (created by database/compare.py)
+  exports.py                  # Writes comparison results to a text report
+  compared.txt                # Generated comparison candidates (created by database/exports.py)
 
 config.py                     # Configured Sainsbury's and Tesco category URL lists
 

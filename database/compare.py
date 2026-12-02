@@ -1,4 +1,3 @@
-from pathlib import Path
 import pandas as pd
 import sqlite3
 from rapidfuzz import process, fuzz
@@ -103,31 +102,12 @@ def match_products():
     return matches
 
 
-def write_matches(matches):
-    output = Path(__file__).parent / "compared.txt"
-    with output.open("w", encoding="utf-8") as file:
-        file.write(
-            "Closest product candidates (fuzzy matches; not manually verified)\n"
-        )
-        file.write(
-            "Tesco product | Sainsbury's candidate | Tesco unit | Sainsbury's unit | cheaper | match quality score (/100)\n"
-        )
-        for t, s, score in matches:
-            if t["unit_value"] == s["unit_value"]:
-                cheaper = "same"
-            elif t["unit_value"] < s["unit_value"]:
-                cheaper = "Tesco"
-            else:
-                cheaper = "Sainsburys"
-            file.write(
-                f"{t['product']} | {s['product']} | "
-                f"{t['unit_value']} | {s['unit_value']} | {cheaper} | "
-                f"{score:.1f}\n"
-            )
-    return output
-
-
 if __name__ == "__main__":
+    if __package__:
+        from .exports import write_matches
+    else:
+        from exports import write_matches
+
     matches = match_products()
     output = write_matches(matches)
     print(f"Wrote {len(matches)} product candidates to {output}")

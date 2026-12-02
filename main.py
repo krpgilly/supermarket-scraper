@@ -7,7 +7,7 @@ from scrapers.tesco_scraper_cat import scrape_tesco_category
 from scrapers.paging import scrape_all_pages, scrape_all_pages_fresh, sainsburys_url, tesco_url
 from database.db import init_db, insert_price
 from config import SAINSBURYS_URLS, TESCO_URLS
-from database import compare
+from database import compare, exports
 import time
 import random
 import argparse
@@ -54,7 +54,7 @@ def run_tesco(conn, urls):
 
 def run_comparison():
     matches = compare.match_products()
-    output = compare.write_matches(matches)
+    output = exports.write_matches(matches)
     print(f"Wrote {len(matches)} product candidates to {output}")
 
 
