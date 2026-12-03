@@ -1,34 +1,34 @@
 # Tesco vs Sainsbury's Price Scraper
 
-A Python project that scrapes selected grocery category pages from Tesco and Sainsbury's and stores price observations in a local SQLite database. The current implementation is intentionally focused on dairy and chilled essentials and keeps the displayed retail prices, unit prices, and parsed unit values so products can be compared using a common unit where possible.
+A Python project that scrapes selected Tesco and Sainsbury's grocery categories and stores price observations in SQLite. It currently focuses on dairy and chilled essentials, recording displayed prices, unit prices, and parsed values for like-unit comparisons.
 
 > Note: this is a scraper prototype rather than a general-purpose grocery platform. It currently targets a narrow set of product categories, uses fixed website selectors, and depends on live supermarket page structure remaining compatible.
 
 ## What It Does
 
-Running `main.py` with a store argument performs these steps:
+Run `main.py` with a store argument to:
 
-1. Creates the `stores`, `products`, and `prices` tables in `products.db` if they do not already exist.
-2. Selects the configured category URL or URLs for that store.
-3. Opens each category page, collects its product cards, and saves the returned products and price data.
+1. Create the `stores`, `products`, and `prices` tables in `products.db` if needed.
+2. Select the store's configured category URLs.
+3. Collect product cards and save their product and price data.
 
-The category URL lists are defined in `config.py` as `SAINSBURYS_URLS` and `TESCO_URLS`. Both scrapers use Selenium to drive Chrome and `webdriver-manager` to obtain ChromeDriver. The page structure and selectors are specific to the current supermarket websites, so website changes or access restrictions can prevent a scrape from succeeding.
+The URL lists are `SAINSBURYS_URLS` and `TESCO_URLS` in `config.py`. Both scrapers use Selenium with Chrome; `webdriver-manager` obtains ChromeDriver. Site changes or access restrictions may prevent a scrape from succeeding.
 
-If a scraper times out waiting for product cards, it returns an empty list and the pipeline continues to the next store. Products are only inserted when the scraper returns results.
+If a scraper times out waiting for product cards, it returns an empty list and the pipeline continues; products are inserted only when results are returned.
 
 ### Category scraping and pagination
 
-The current `main.py` workflow scrapes the selected category listing pages rather than visiting individual product pages. It reads the product cards from each page, collects the available price and unit-price fields, and passes the products to the database insert functions.
+`main.py` scrapes category listings, not individual product pages. It collects available price and unit-price fields from product cards and passes them to the database insert functions.
 
-Pagination is handled by `scrapers/paging.py`. The Sainsbury's URL builder adds `/opt/page:<number>` for pages after the first. The Tesco URL builder adds a `page` query parameter after `sortBy=relevance`. In the current code, Sainsbury's runs cap at four pages and Tesco runs cap at six pages, although either scraper will stop earlier if no new products are found. Paging stops early when a page returns no products or contains no product names that have not already been collected. Product names are used to avoid adding the same products from overlapping pages twice. After each page with new products, the scraper waits for a random 15 to 25 seconds before continuing.
+Pagination is handled by `scrapers/paging.py`: Sainsbury's adds `/opt/page:<number>`, while Tesco adds a `page` query parameter after `sortBy=relevance`. Runs are capped at four Sainsbury's pages and six Tesco pages, and stop earlier if a page is empty or contains no new product names. Names prevent duplicates across overlapping pages. After a page with new products, the scraper waits a random 15–25 seconds.
 
-Tesco has an additional Akamai-related workaround: instead of reusing the same browser session across pages, the scraper creates a fresh Chrome driver for each Tesco page and closes it after that page is scraped. This is the path used by `main.py` to reduce the access-denied blocking encountered when paging Tesco with a reused session. Sainsbury's continues to use a shared driver for its category URLs. When scraping multiple Tesco categories, `main.py` waits for a random 30 to 60 seconds between categories.
+To reduce Akamai access-denied blocking, Tesco uses a fresh Chrome driver for each page and closes it afterward. Sainsbury's shares one driver across its category URLs. When scraping multiple Tesco categories, `main.py` waits a random 30–60 seconds between categories.
 
 ## Data Collected
 
-Each product record is keyed by its name. Each scrape can add a price row containing the displayed retail price and unit-price text, the parsed unit value and type, available deal fields, and the scrape timestamp. The database schema also stores a reference to the store and product.
+Products are keyed by name. Each scrape can add a price row with the displayed price and unit-price text, parsed unit value and type, available deal fields, timestamp, and references to the store and product.
 
-The unit parser supports unit prices per `kg`, `100g`, `ltr`/`litre`, `100ml`, and `ea`/`each`. It converts these to comparable values per `100g`, per `100ml`, or per item, and records the corresponding unit type. Not every product can therefore be compared directly: the unit types must match.
+The unit parser supports `kg`, `100g`, `ltr`/`litre`, `100ml`, and `ea`/`each`, normalizing values to per `100g`, per `100ml`, or per item. Products are comparable only when their unit types match.
 
 Sainsbury's scraper extracts deal price and deal unit-price values when the product card exposes them. The Tesco scraper currently returns a promotional text field, but `main.py`/`insert_price()` do not store that text or populate Tesco deal-price fields.
 
@@ -52,13 +52,11 @@ CREATE TABLE prices (
 );
 ```
 
-A new price row is added only when its stored price, unit-price, or deal data differs from the latest row for that store and product. Unchanged observations do not create duplicate history rows; existing rows are not overwritten, and equivalent products are not matched across stores. Products with different names are stored as separate products.
+A price row is added only when its price, unit-price, or deal data differs from the latest row for that store and product. Unchanged observations do not create duplicates; existing rows are not overwritten. Products with different names remain separate and are not matched across stores during scraping.
 
 ### Product Matching – Current Status
 
-The latest scraped Tesco and Sainsbury's records can now be compared through
-`python main.py compare`, which uses `database.compare` for matching and
-`database.exports` for report output. It:
+Compare the latest stored Tesco and Sainsbury's records with `python main.py compare`. Matching is handled by `database.compare`; `database.exports` writes the report. The comparison:
 
 - Loads the newest stored row for each store and product.
 - Cleans product names by removing common supermarket and British qualifiers and product quantities.
@@ -69,8 +67,7 @@ The latest scraped Tesco and Sainsbury's records can now be compared through
 - Keeps matches with a similarity score of at least 70.
 - Exports ranked candidates and a Tesco/Sainsbury's "cheaper" result to `database/compared.txt` using `database.exports`.
 
-You can also run `python database/compare.py` directly; it runs the matching
-and export steps together.
+You can also run `python database/compare.py` to perform both steps.
 
 The output is a list of candidate matches, not a manually verified product mapping. Scores and unit values should be checked before relying on a match. Matching is also limited to names with comparable `unit_type` values, and the script compares normalized unit values rather than `raw_price` or deal prices.
 
@@ -145,13 +142,13 @@ python -m database.db
 
 ### Compare the latest stored prices
 
-After both stores have been scraped, run the comparison through the main entry point:
+After scraping both stores, run:
 
 ```bash
 python main.py compare
 ```
 
-The script reads the latest price observation for each store/product pair from `products.db` and writes a candidate comparison report to `database/compared.txt`. The report includes the fuzzy-match score, normalized unit values and types, and which store is cheaper by normalized unit value.
+The script reads the latest observation for each store/product pair and writes candidate matches to `database/compared.txt`, including match scores, normalized unit values and types, and the cheaper store by unit value.
 
 ## Project Structure
 
@@ -201,23 +198,19 @@ Run the tests from the project root:
 python -m pytest tests/ -v
 ```
 
-The database tests check that store, product, and price records are inserted. The normalization tests cover supported price and unit formats. The selector tests validate example selector strings; they do not verify the live selectors used by the category scrapers or test them against supermarket pages.
-The matching test checks that an eggs candidate is selected only when the Tesco and Sainsbury's pack sizes match.
+Tests cover database inserts, supported price and unit formats, egg pack-size matching, and example selector strings. Selector tests do not validate the live selectors against supermarket pages.
 
 ## Troubleshooting
 
-A few common issues are worth knowing before the first run:
-
 - Chrome or ChromeDriver not found: install Google Chrome and ensure the browser is available on the system path; `webdriver-manager` will download ChromeDriver automatically.
-- Tesco returns no products or intermittent empty results: the supermarket may be blocking the browser session. The project already retries with fresh browser instances for each Tesco page to reduce this problem.
+- Tesco returns no products or intermittent empty results: the site may be blocking the session. A fresh browser instance is used for each Tesco page to reduce this.
 - Empty or unexpected product data: the scraper depends on live HTML structure remaining compatible with the configured selectors. Small site updates can break extraction.
 - Product filtering seems too aggressive: the project currently keeps only dairy-related product names via `database.filters.is_dairy()`, so non-dairy categories will be skipped.
+- To check that products were inserted, run `python -c "import sqlite3; conn = sqlite3.connect('products.db'); print(conn.execute('SELECT COUNT(*) FROM products').fetchone()[0])"`.
 
 ## Planned JSON API
 
-The basic idea behind the project is still the same: collect prices from supermarkets, normalize them, and make the comparison easy to use.
-
-The next useful step is a simple JSON API that exposes the saved data in a clean format.
+The next step could be a JSON API that exposes the collected and normalized data:
 
 This would let you:
 
@@ -225,11 +218,7 @@ This would let you:
 - query prices across both stores for one item
 - see historical price changes over time
 
-Why this is a good next step:
-
-1. **Accessibility**: JSON is easier for scripts, apps, and websites to consume than reading SQLite directly.
-2. **Separation**: the scraper can keep doing its job while the API simply serves the stored results.
-3. **Extensibility**: once the data is in JSON, it is easier to build a small frontend or a more advanced product tracker later.
+JSON would be easier for scripts, apps, and websites to consume than SQLite directly. Keeping the API separate also lets the scraper focus on collection, while leaving room for a frontend or product tracker later.
 
 An example of the kind of output we want:
 
@@ -244,8 +233,6 @@ GET /api/compare?product=brie&store=sainsburys,tesco
   }
 ```
 
-This is still a future step, but it fits the same project scope: the scraper gathers the numbers, the database stores them, and the API would just make them easier to use.
-
 ## Current Limitations and Possible Next Steps
 
 - The category URLs and selectors are fixed in the scraper modules.
@@ -255,36 +242,4 @@ This is still a future step, but it fits the same project scope: the scraper gat
 - Tesco promotional text is scraped but is not currently stored in the database.
 - Each run adds price history, but there is no query interface or scheduled scraper.
 
-A future JSON API or small dashboard could expose historical prices and compare products after product matching is added.
-
-## Helpful follow-up notes
-
-A few practical things are worth keeping in mind when running the scraper for the first time:
-
-- ChromeDriver is downloaded automatically with `webdriver-manager`, but Google Chrome still needs to be installed and available to the system.
-- If Tesco starts returning empty results, it often means the site blocked a browser session; the project deliberately creates a fresh driver for each Tesco page to reduce that problem.
-- To quickly inspect the database without opening a SQLite client, you can run:
-
-```bash
-python -c "import sqlite3; conn = sqlite3.connect('products.db'); print(conn.execute('SELECT COUNT(*) FROM products').fetchone()[0])"
-```
-
-This gives a quick sanity check that products are being inserted after a scrape.
-
-## Database and tests
-
-The scraper writes its results to a local SQLite database named `products.db` in the project root. The database schema creates separate `stores`, `products`, and `prices` tables so each scrape can keep a historical record of price observations alongside the supermarket and product metadata.
-
-The project also includes a small pytest suite to validate the database inserts and the unit/price parsing logic. Run the full test set from the project root with:
-
-```bash
-python -m pytest tests/ -v
-```
-
-The tests cover:
-
-- database inserts for stores, products, and prices
-- supported price and unit parsing formats
-- selector examples used in the scraper configuration
-
-This keeps the project easy to validate while still allowing new scraping logic to be checked against the existing database behavior.
+A future JSON API or dashboard could expose historical prices and compare validated product matches.
