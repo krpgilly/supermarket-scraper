@@ -1,7 +1,7 @@
 import pandas as pd
 import sqlite3
 from rapidfuzz import process, fuzz
-from .exports import matches_to_rows, write_matches
+from database.exports import matches_to_rows, write_matches
 import re
 
 VARIANT_WORDS = [
