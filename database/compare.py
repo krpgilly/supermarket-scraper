@@ -1,6 +1,7 @@
 import pandas as pd
 import sqlite3
 from rapidfuzz import process, fuzz
+from .exports import matches_to_rows, write_matches
 import re
 
 VARIANT_WORDS = [
@@ -103,11 +104,7 @@ def match_products():
 
 
 if __name__ == "__main__":
-    if __package__:
-        from .exports import write_matches
-    else:
-        from exports import write_matches
-
     matches = match_products()
-    output = write_matches(matches)
-    print(f"Wrote {len(matches)} product candidates to {output}")
+    rows = matches_to_rows(matches)
+    output = write_matches(rows)
+    print(f"Wrote {len(rows)} product candidates to {output}")
