@@ -11,13 +11,22 @@ def matches_to_rows(matches):
         else:
             cheaper = "sainsburys"
 
+        diff = round(float(t["unit_value"]) - float(s["unit_value"]), 3)
+        pct = round(diff / float(s["unit_value"]) * 100, 1) if s["unit_value"] else None
+
         rows.append(
             {
                 "unit_type": t["unit_type"],
                 "tesco_product": t["product"],
+                "tesco_price": t["raw_price"],
+                "tesco_raw_unit_price": t["raw_unit_price"],
                 "tesco_unit_value": float(t["unit_value"]),
                 "sainsburys_product": s["product"],
+                "sainsburys_price": s["raw_price"],
+                "sainsburys_raw_unit_price": s["raw_unit_price"],
                 "sainsburys_unit_value": float(s["unit_value"]),
+                "difference": diff,
+                "difference_pct": pct,
                 "cheaper": cheaper,
                 "match_score": float(score),
             }
