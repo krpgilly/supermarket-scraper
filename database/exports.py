@@ -1,4 +1,5 @@
 from pathlib import Path
+import csv
 
 
 def matches_to_rows(matches):
@@ -50,4 +51,13 @@ def write_matches(rows):
                 f"{r['cheaper']} | {r['match_score']:.1f}\n"
             )
 
+    return output
+
+
+def write_csv(rows):
+    output = Path(__file__).parent / "comparison.csv"
+    with output.open("w", encoding="utf-8", newline="") as file:
+        writer = csv.DictWriter(file, fieldnames=rows[0].keys())
+        writer.writeheader()
+        writer.writerows(rows)
     return output

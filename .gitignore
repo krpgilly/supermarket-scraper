@@ -16,3 +16,4 @@ check_filters.py
 check_db.py
 groups.txt
 compared.txt
+comparison.csv
