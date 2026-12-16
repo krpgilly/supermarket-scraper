@@ -2,12 +2,18 @@ import sqlite3
 from selenium import webdriver
 from selenium.webdriver.chrome.service import Service
 from webdriver_manager.chrome import ChromeDriverManager
+from exports import exports
 from scrapers.sainsburys_scraper_cat import scrape_sainsburys_category
 from scrapers.tesco_scraper_cat import scrape_tesco_category
-from scrapers.paging import scrape_all_pages, scrape_all_pages_fresh, sainsburys_url, tesco_url
+from scrapers.paging import (
+    scrape_all_pages,
+    scrape_all_pages_fresh,
+    sainsburys_url,
+    tesco_url,
+)
 from database.db import init_db, insert_price
 from config import SAINSBURYS_URLS, TESCO_URLS
-from database import compare, exports
+from database import compare
 import time
 import random
 import argparse
@@ -17,12 +23,17 @@ from database.filters import is_dairy
 def make_driver():
     return webdriver.Chrome(service=Service(ChromeDriverManager().install()))
 
+
 def run_sainsburys(conn):
     driver = make_driver()
     try:
         for base_url in SAINSBURYS_URLS:
             products = scrape_all_pages(
-                driver, scrape_sainsburys_category, base_url, sainsburys_url, max_pages=4
+                driver,
+                scrape_sainsburys_category,
+                base_url,
+                sainsburys_url,
+                max_pages=4,
             )
             products = [p for p in products if is_dairy(p["name"])]
             inserted = 0
@@ -61,8 +72,9 @@ def run_comparison():
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("store", choices=["sainsburys", "tesco", "compare"])
-    parser.add_argument("--category", type=int, default=None,
-                        help="index into TESCO_URLS (0 = first)")
+    parser.add_argument(
+        "--category", type=int, default=None, help="index into TESCO_URLS (0 = first)"
+    )
     args = parser.parse_args()
 
     init_db()
