@@ -56,7 +56,7 @@ A price row is added only when its price, unit-price, or deal data differs from 
 
 ### Product Matching – Current Status
 
-Compare the latest stored Tesco and Sainsbury's records with `python main.py compare`. Matching is handled by `database.compare`; `database.exports` writes the report. The comparison:
+Compare the latest stored Tesco and Sainsbury's records with `python database/compare.py`. Matching is handled by `database.compare`; `exports` writes the reports. The comparison:
 
 - Loads the newest stored row for each store and product.
 - Cleans product names by removing common supermarket and British qualifiers and product quantities.
@@ -65,16 +65,15 @@ Compare the latest stored Tesco and Sainsbury's records with `python main.py com
 - Filters `each`-priced products by detected pack size, such as 6 or 12 eggs, before fuzzy matching.
 - Requires matching variant qualifiers, such as `mature`, `mild`, `organic`, or `large`, to remain consistent.
 - Keeps matches with a similarity score of at least 70.
-- Exports ranked candidates and a Tesco/Sainsbury's "cheaper" result to `database/compared.txt` using `database.exports`.
-- Also exports the comparison rows as `database/comparison.csv` when you run `python database/compare.py`.
+- Exports candidate matches as `exports/compared.txt`, `exports/comparison.csv`, and `exports/comparison.json`.
 
-`python main.py compare` writes the text report only. Run `python database/compare.py` to write both the text report and CSV.
+Run the command from the project root after scraping both stores. It reads the latest stored observation for each store/product pair and writes all three reports under `exports/`.
 
 The output is a list of candidate matches, not a manually verified product mapping. Scores and unit values should be checked before relying on a match. Matching is also limited to names with comparable `unit_type` values, and the script compares normalized unit values rather than `raw_price` or deal prices.
 
-**Current pipeline:** Data extraction → Data cleaning → Fuzzy candidate matching → Price comparison → Text output.
+**Current pipeline:** Data extraction → Data cleaning → Fuzzy candidate matching → Price comparison → Text, CSV, and JSON exports.
 
-**Planned pipeline:** Match validation → JSON export → FastAPI/dashboard.
+**Possible next step:** Validate candidate matches before exposing comparisons through an API or dashboard.
 
 ## Setup and Running
 
@@ -146,56 +145,53 @@ python -m database.db
 After scraping both stores, run:
 
 ```bash
-python main.py compare
-```
-
-The script reads the latest observation for each store/product pair and writes candidate matches to `database/compared.txt`, including match scores, normalized unit values and types, and the cheaper store by unit value. To also create `database/comparison.csv`, run:
-
-```bash
 python database/compare.py
 ```
 
-The CSV contains the candidate products, displayed and raw unit prices, normalized unit values, price difference and percentage difference, cheaper store, and match score.
+The script writes three comparison reports under `exports/`:
+
+- `compared.txt` — readable candidate matches and their match scores.
+- `comparison.csv` — product names, displayed and raw unit prices, normalized unit values, price difference and percentage difference, cheaper store, and match score.
+- `comparison.json` — the same comparison data in a structured format for other scripts or applications.
 
 ## Project Structure
 
 ```text
 database/
+  __init__.py                 # Database package
   db.py                       # SQLite schema and insert functions
   filters.py                  # Dairy-product name filtering
   normalize.py                # Unit-price parsing and normalization
   compare.py                  # RapidFuzz matching and latest-price comparison
-  exports.py                  # Writes comparison results to a text report
-  compared.txt                # Generated comparison candidates (created by database/exports.py)
-  comparison.csv              # Generated comparison data (created by python database/compare.py)
 
-config.py                     # Configured Sainsbury's and Tesco category URL lists
+exports/
+  exports.py                  # Builds comparison rows and writes text and CSV reports
+  build_json.py               # Builds and writes the JSON comparison report
+  compared.txt                # Generated text report
+  comparison.csv              # Generated CSV report
+  comparison.json             # Generated JSON report
 
 scrapers/
+  __init__.py                 # Scraper package
   find_price.py               # Fallback helpers used by the individual-product scrapers
   paging.py                   # Category pagination and store-specific URL builders
-  sainsburys_scraper_cat.py   # Sainsbury's category scraper used by main.py
+  sainsburys_scraper_cat.py   # Sainsbury's category scraper
   sainsburys_scraper_sing.py  # Individual Sainsbury's product scraper
-  tesco_scraper_cat.py        # Tesco category scraper used by main.py
+  tesco_scraper_cat.py        # Tesco category scraper
   tesco_scraper.py            # Individual Tesco product scraper
-
-root-level helper scripts:
-  check_db.py                 # Quick database checks
-  check_filter.py             # Quick filter validation
-  check_filters.py            # Batch filter checks
-  script.py                   # Helper/experimentation script
-  groups.txt                  # Supporting grouping data
 
 tests/
   test_database.py            # Database insert behavior
+  test_exports.py             # Text report export behavior
   test_filters.py             # Dairy-product filter behavior
   test_matching.py            # Egg pack-size matching behavior
   test_normalize.py           # Price and unit parsing behavior
   test_selector.py            # Checks example selector definitions
 
+config.py                     # Configured Sainsbury's and Tesco category URL lists
 main.py                       # Selects store/category scrapers and saves their results
 requirements.txt              # Python dependencies
-products.db                  # SQLite database created at runtime in the project root
+products.db                   # SQLite database created at runtime in the project root
 ```
 
 ## Testing
@@ -206,7 +202,7 @@ Run the tests from the project root:
 python -m pytest tests/ -v
 ```
 
-Tests cover database inserts, supported price and unit formats, egg pack-size matching, and example selector strings. Selector tests do not validate the live selectors against supermarket pages.
+Tests cover database inserts, text report exports, dairy-product filtering, supported price and unit formats, egg pack-size matching, and example selector strings. Selector tests do not validate the live selectors against supermarket pages.
 
 ## Troubleshooting
 
@@ -216,29 +212,52 @@ Tests cover database inserts, supported price and unit formats, egg pack-size ma
 - Product filtering seems too aggressive: the project currently keeps only dairy-related product names via `database.filters.is_dairy()`, so non-dairy categories will be skipped.
 - To check that products were inserted, run `python -c "import sqlite3; conn = sqlite3.connect('products.db'); print(conn.execute('SELECT COUNT(*) FROM products').fetchone()[0])"`.
 
-## Planned JSON API
+## JSON Comparison Export
 
-The next step could be a JSON API that exposes the collected and normalized data:
+`python database/compare.py` generates `exports/comparison.json` alongside the text and CSV reports. The JSON file contains:
 
-This would let you:
+- `generated_at`: when the report was generated.
+- `count`: number of matched product pairs.
+- `note`: a reminder that matches are fuzzy candidates and have not been manually verified.
+- `summary`: counts of pairs where Tesco is cheaper, Sainsbury's is cheaper, or prices are the same.
+- `comparisons`: one object per candidate pair, with the unit type, both products' displayed and raw unit prices and normalized unit values, the price difference and percentage, cheaper store, and match score.
 
-- return product comparison data as JSON
-- query prices across both stores for one item
-- see historical price changes over time
+`difference` is Tesco's normalized unit value minus Sainsbury's; a positive value means Tesco is more expensive. The report represents matched products only and does not provide an API or historical-price query.
 
-JSON would be easier for scripts, apps, and websites to consume than SQLite directly. Keeping the API separate also lets the scraper focus on collection, while leaving room for a frontend or product tracker later.
+Example structure:
 
-An example of the kind of output we want:
-
-```bash
-GET /api/compare?product=brie&store=sainsburys,tesco
-→ {
-    "product": "brie",
-    "results": [
-      {"store": "sainsburys", "price_per_100g": 0.82, "scraped_at": "2026-08-14T10:30:00"},
-      {"store": "tesco", "price_per_100g": 0.95, "scraped_at": "2026-08-14T10:30:00"}
-    ]
-  }
+```json
+{
+  "generated_at": "2026-12-16T23:36:51",
+  "count": 1,
+  "note": "Fuzzy matched, not manually verified. Unit prices can vary with pack size. difference = Tesco minus Sainsburys per unit (positive means Tesco costs more). Summary covers matched products only.",
+  "summary": {
+    "tesco": 1,
+    "sainsburys": 0,
+    "same": 0
+  },
+  "comparisons": [
+    {
+      "unit_type": "100g",
+      "tesco": {
+        "product": "Tesco Mature Cheddar",
+        "price": "£3.20",
+        "raw_unit_price": "£8.00/kg",
+        "unit_value": 0.8
+      },
+      "sainsburys": {
+        "product": "Sainsbury's Mature Cheddar",
+        "price": "£2.95",
+        "raw_unit_price": "£7.38 / kg",
+        "unit_value": 0.738
+      },
+      "difference": 0.062,
+      "difference_pct": 8.4,
+      "cheaper": "sainsburys",
+      "match_score": 100.0
+    }
+  ]
+}
 ```
 
 ## Current Limitations and Possible Next Steps
@@ -248,6 +267,6 @@ GET /api/compare?product=brie&store=sainsburys,tesco
 - Fuzzy product matches are candidates only; `database/compare.py` does not manually validate that names refer to the same product or account for every brand, size, and product-variant difference.
 - `database/compare.py` compares normalized unit values and ignores display price, deal price, and promotion text; it only compares Tesco and Sainsbury's rows whose unit types match.
 - Tesco promotional text is scraped but is not currently stored in the database.
-- Each run adds price history, but there is no query interface or scheduled scraper.
+- Each run adds price history, but there is no API, query interface, or scheduled scraper. The JSON file contains current comparison candidates, not historical price data.
 
-A future JSON API or dashboard could expose historical prices and compare validated product matches.
+A future API or dashboard could expose historical prices and compare validated product matches.
