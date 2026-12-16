@@ -66,8 +66,9 @@ Compare the latest stored Tesco and Sainsbury's records with `python main.py com
 - Requires matching variant qualifiers, such as `mature`, `mild`, `organic`, or `large`, to remain consistent.
 - Keeps matches with a similarity score of at least 70.
 - Exports ranked candidates and a Tesco/Sainsbury's "cheaper" result to `database/compared.txt` using `database.exports`.
+- Also exports the comparison rows as `database/comparison.csv` when you run `python database/compare.py`.
 
-You can also run `python database/compare.py` to perform both steps.
+`python main.py compare` writes the text report only. Run `python database/compare.py` to write both the text report and CSV.
 
 The output is a list of candidate matches, not a manually verified product mapping. Scores and unit values should be checked before relying on a match. Matching is also limited to names with comparable `unit_type` values, and the script compares normalized unit values rather than `raw_price` or deal prices.
 
@@ -148,7 +149,13 @@ After scraping both stores, run:
 python main.py compare
 ```
 
-The script reads the latest observation for each store/product pair and writes candidate matches to `database/compared.txt`, including match scores, normalized unit values and types, and the cheaper store by unit value.
+The script reads the latest observation for each store/product pair and writes candidate matches to `database/compared.txt`, including match scores, normalized unit values and types, and the cheaper store by unit value. To also create `database/comparison.csv`, run:
+
+```bash
+python database/compare.py
+```
+
+The CSV contains the candidate products, displayed and raw unit prices, normalized unit values, price difference and percentage difference, cheaper store, and match score.
 
 ## Project Structure
 
@@ -160,6 +167,7 @@ database/
   compare.py                  # RapidFuzz matching and latest-price comparison
   exports.py                  # Writes comparison results to a text report
   compared.txt                # Generated comparison candidates (created by database/exports.py)
+  comparison.csv              # Generated comparison data (created by python database/compare.py)
 
 config.py                     # Configured Sainsbury's and Tesco category URL lists
 
