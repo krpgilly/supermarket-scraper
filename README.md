@@ -157,14 +157,19 @@ The script writes three comparison reports under `exports/`:
 ## Project Structure
 
 ```text
+api/
+  __init__.py                 # API package
+  app.py                      # FastAPI application
+
 database/
   __init__.py                 # Database package
   db.py                       # SQLite schema and insert functions
-  filters.py                  # Dairy-product name filtering
+  filters.py                  # Product category and dairy-name filtering
   normalize.py                # Unit-price parsing and normalization
   compare.py                  # RapidFuzz matching and latest-price comparison
 
 exports/
+  __init__.py                 # Export package
   exports.py                  # Builds comparison rows and writes text and CSV reports
   build_json.py               # Builds and writes the JSON comparison report
   compared.txt                # Generated text report
@@ -187,10 +192,12 @@ tests/
   test_matching.py            # Egg pack-size matching behavior
   test_normalize.py           # Price and unit parsing behavior
   test_selector.py            # Checks example selector definitions
+  test_categorise             # Product categorisation test script
 
 config.py                     # Configured Sainsbury's and Tesco category URL lists
 main.py                       # Selects store/category scrapers and saves their results
 requirements.txt              # Python dependencies
+README.md                     # Project documentation
 products.db                   # SQLite database created at runtime in the project root
 ```
 

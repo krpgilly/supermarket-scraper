@@ -3,3 +3,6 @@ webdriver-manager
 pytest
 pandas
 rapidfuzz
+fastapi
+uvicorn
+httpx
