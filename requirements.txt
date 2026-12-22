@@ -5,4 +5,4 @@ pandas
 rapidfuzz
 fastapi
 uvicorn
-httpx
+httpx2
