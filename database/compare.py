@@ -51,6 +51,26 @@ def clean(name):
     return " ".join(n.split())
 
 
+def categorise(name):
+    n = name.lower()
+
+    if re.search(r"\bcheddar\b", n):
+        if re.search(r"\bextra\s+mature\b", n):
+            return "extra mature cheddar"
+        if re.search(r"\bmature\b", n):
+            return "mature cheddar"
+        return "cheddar"
+
+    if re.search(r"\bbutter\b", n):
+        if re.search(r"\bsalted\b", n):
+            return "salted butter"
+        if re.search(r"\bunsalted\b", n):
+            return "unsalted butter"
+        return "butter"
+
+    return None
+
+
 def pack_size(name):
     n = name.lower()
     m = re.search(r"\bx\s*(\d+)\b|\b(\d+)\s*(?:pack|x)\b", n)

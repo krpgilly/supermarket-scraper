@@ -1,4 +1,4 @@
-from database.categories import categorise
+from database.compare import categorise
 
 def test_extra_mature_before_mature():
     assert categorise("Sainsbury's British Extra Mature Cheddar Cheese 400g") == "extra mature cheddar"

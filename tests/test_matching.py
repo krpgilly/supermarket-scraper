@@ -1,6 +1,6 @@
 import pandas as pd
 
-from database.compare import match_products
+from database import compare
 
 
 def test_12_pack_matches_12_pack(monkeypatch):
@@ -24,9 +24,9 @@ def test_12_pack_matches_12_pack(monkeypatch):
         ]
     )
 
-    monkeypatch.setattr("compare.load_latest", lambda: df)
+    monkeypatch.setattr(compare, "load_latest", lambda: df)
 
-    matches = match_products()
+    matches = compare.match_products()
 
     assert len(matches) == 1
 
