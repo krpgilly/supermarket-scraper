@@ -71,9 +71,9 @@ Run the command from the project root after scraping both stores. It reads the l
 
 The output is a list of candidate matches, not a manually verified product mapping. Scores and unit values should be checked before relying on a match. Matching is also limited to names with comparable `unit_type` values, and the script compares normalized unit values rather than `raw_price` or deal prices.
 
-**Current pipeline:** Data extraction → Data cleaning → Fuzzy candidate matching → Price comparison → Text, CSV, and JSON exports.
+**Current pipeline:** Data extraction → Data cleaning → Fuzzy candidate matching → Price comparison → Text, CSV, and JSON exports → FastAPI endpoints.
 
-**Possible next step:** Validate candidate matches before exposing comparisons through an API or dashboard.
+**Possible next step:** Validate candidate matches before relying on the comparisons.
 
 ## Setup and Running
 
@@ -154,12 +154,47 @@ The script writes three comparison reports under `exports/`:
 - `comparison.csv` — product names, displayed and raw unit prices, normalized unit values, price difference and percentage difference, cheaper store, and match score.
 - `comparison.json` — the same comparison data in a structured format for other scripts or applications.
 
+## API Documentation & Endpoints
+
+The FastAPI server exposes endpoints for matched supermarket products and overall price comparisons. It serves the generated `exports/comparison.json`; it does not scrape products or query the database directly. Generate the export first, then start the API from the project root:
+
+```bash
+pip install -r requirements.txt
+python database/compare.py
+uvicorn api.app:app --reload
+```
+
+When the API is running, interactive Swagger documentation is available at `/docs` (locally: `http://127.0.0.1:8000/docs`).
+
+### Available Routes
+
+![API Overview](docs/api-overview.png)
+
+| Endpoint | What it returns |
+| --- | --- |
+| `GET /summary` | Headline counts for how many matched products each store wins |
+| `GET /comparisons` | All matched pairs; optionally filter with `?cheaper=Tesco` or `?unit_type=100ml` |
+
+### `GET /summary`
+
+Returns comparison counts across Tesco and Sainsbury's, along with metadata such as the generation time and matching note. A frontend can use this route for headline totals without downloading every matched pair.
+
+![Summary Endpoint Response](docs/api-summary.png)
+
+### `GET /comparisons`
+
+Returns matched product pairs with normalized unit prices, price differences, and fuzzy match scores. Optional query filters can be combined; for example, `/comparisons?cheaper=Tesco&unit_type=100g`. FastAPI reads these filters from the endpoint arguments.
+
+![Comparisons Endpoint Response](docs/api-comparisons.png)
+
+The API includes CORS middleware so browser frontends hosted at another address, such as `localhost:3000`, can call it. It currently allows any origin (`*`), which is convenient for local development; restrict allowed origins before deploying. If `exports/comparison.json` has not been generated yet, the API responds with HTTP 503 and a clear message instead of failing with an unhandled error.
+
 ## Project Structure
 
 ```text
 api/
   __init__.py                 # API package
-  app.py                      # FastAPI application
+  app.py                      # FastAPI endpoints for comparison JSON
 
 database/
   __init__.py                 # Database package
