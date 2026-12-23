@@ -227,7 +227,7 @@ tests/
   test_matching.py            # Egg pack-size matching behavior
   test_normalize.py           # Price and unit parsing behavior
   test_selector.py            # Checks example selector definitions
-  test_categorise             # Product categorisation test script
+  test_categorise.py             # Product categorisation test script
 
 config.py                     # Configured Sainsbury's and Tesco category URL lists
 main.py                       # Selects store/category scrapers and saves their results
